@@ -8,7 +8,7 @@ ARG CARLA_VERSION
 
 RUN apt-get update \
     && apt-get install --no-install-recommends -y \
-        ca-certificates=20260816ubuntu0.24.04.* \
+        ca-certificates=20* \
         curl=8.5.* \
     && rm -rf /var/lib/apt/lists/*
 
@@ -27,7 +27,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # CARLA runtime libraries and Ubuntu's Python 3.12.
 RUN apt-get update \
     && apt-get install --no-install-recommends -y \
-        ca-certificates=20260816ubuntu0.24.04.* \
+        ca-certificates=20* \
         fontconfig=2.15.* \
         fonts-ubuntu=0.869+* \
         libomp5=1:18.0-* \
