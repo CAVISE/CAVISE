@@ -116,8 +116,13 @@ prepare_carla_maps() {
     fi
 
     local archive="${CARLA_MAPS_ARCHIVE:-$PATH_TO_CARLA/$CARLA_VERSION/AdditionalMaps_${CARLA_VERSION}.tar.gz}"
+    local expected_checksum="${CARLA_MAPS_SHA256:-5ecf56da4652c664aa9fc2a0bdd21ee0bcb931a84d4f7175559af36234ae55a4}"
 
     if [ -n "${CARLA_MAPS_ARCHIVE:-}" ]; then
+        if [ -z "${CARLA_MAPS_SHA256:-}" ]; then
+            echo "Error: CARLA_MAPS_SHA256 is required with CARLA_MAPS_ARCHIVE" >&2
+            return 1
+        fi
         if [ ! -f "$archive" ] || [ ! -r "$archive" ]; then
             echo "Error: CARLA maps archive is not a readable file: $archive" >&2
             return 1
@@ -127,8 +132,18 @@ prepare_carla_maps() {
         export CARLA_MAPS_FILE="${archive##*/}"
     fi
 
+    if [[ ! "$expected_checksum" =~ ^[[:xdigit:]]{64}$ ]]; then
+        echo "Error: CARLA_MAPS_SHA256 must contain 64 hexadecimal digits" >&2
+        return 1
+    fi
+    export CARLA_MAPS_SHA256="$expected_checksum"
+
     if [ -f "$archive" ]; then
-        echo "Using existing CARLA maps: $archive"
+        echo "Verifying cached CARLA maps: $archive"
+        if ! printf '%s  %s\n' "$expected_checksum" "$archive" | sha256sum --check -; then
+            echo "Error: CARLA maps checksum mismatch: $archive" >&2
+            return 1
+        fi
         return
     fi
 
@@ -142,9 +157,9 @@ prepare_carla_maps() {
     curl --fail --location --retry 3 --connect-timeout 30 \
         "https://downloads.carlasim.com/Linux/AdditionalMaps_${CARLA_VERSION}.tar.gz" \
         --output "$archive.part" || return
-    echo "Checking downloaded CARLA maps archive (full scan): $archive.part"
-    if ! tar -tzf "$archive.part" > /dev/null; then
-        echo "Error: downloaded maps archive is invalid: $archive.part" >&2
+    echo "Verifying downloaded CARLA maps: $archive.part"
+    if ! printf '%s  %s\n' "$expected_checksum" "$archive.part" | sha256sum --check -; then
+        echo "Error: CARLA maps checksum mismatch: $archive.part" >&2
         return 1
     fi
     mv -- "$archive.part" "$archive"
@@ -165,6 +180,15 @@ prepare_models_directory() {
 
 case "$command" in
   build)
+    if [ -n "${CARLA_SERVER_ARCHIVE:-}" ] && { [ -z "$services" ] || [[ " $services " == *" carla "* ]]; }; then
+        if [ ! -f "$CARLA_SERVER_ARCHIVE" ] || [ ! -r "$CARLA_SERVER_ARCHIVE" ]; then
+            echo "Error: CARLA server archive is not a readable file: $CARLA_SERVER_ARCHIVE" >&2
+            exit 1
+        fi
+        carla_archive=$(realpath -- "$CARLA_SERVER_ARCHIVE") || exit $?
+        export CARLA_SERVER_CONTEXT="$(dirname -- "$carla_archive")"
+        export CARLA_SERVER_FILE="${carla_archive##*/}"
+    fi
     prepare_carla_maps || exit $?
     if uses_opencda_service; then
         echo "Building container images (OpenCDA target: $OPENCDA_BUILD_TARGET)..."
@@ -220,6 +244,7 @@ case "$command" in
   *)
     echo "Usage: $0 {build|up|start|stop|down|restart} [services...]"
     echo "CARLA targets: carla (default), carla-extended; version: CARLA_VERSION (default: 1.0)"
+    echo "Existing server archive: CARLA_SERVER_ARCHIVE=/path/to/CARLA_<version>.tar.gz"
     echo "Existing maps archive: CARLA_MAPS_ARCHIVE=/path/to/AdditionalMaps_<version>.tar.gz"
     echo "OpenCDA targets: opencda, opencda-minimal, opencda-protobuf, opencda-coperception, opencda-cuda"
     exit 1

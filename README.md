@@ -190,25 +190,35 @@ For additional maps and the Town06 quick start:
 Both variants use the same `carla` container. After rebuilding or switching
 variants, use `up` to apply the image.
 
+To reuse a downloaded official server archive for either build target:
+
+```bash
+CARLA_SERVER_ARCHIVE="/path/to/CARLA_1.0.tar.gz" ./run.sh build carla
+CARLA_SERVER_ARCHIVE="/path/to/CARLA_1.0.tar.gz" ./run.sh build carla-extended
+```
+
+The server archive must match the pinned official SHA-256. If no local archive
+is selected, the Dockerfile downloads it from the official release URL.
+
 To use your own matching maps archive instead of downloading it:
 
 ```bash
-CARLA_MAPS_ARCHIVE="/path/to/my-maps.tar.gz" ./run.sh build carla-extended
+CARLA_MAPS_ARCHIVE="/path/to/my-maps.tar.gz" \
+CARLA_MAPS_SHA256="$(cut -d ' ' -f 1 /path/to/my-maps.tar.gz.sha256)" \
+  ./run.sh build carla-extended
 ./run.sh up carla-extended
 ```
 
-The archive path is needed only for building. To select a version, run
-`export CARLA_VERSION=1.0` before both `build` and `up`. The default is `1.0`;
-the image expects the CARLA 1.0 package layout and content-pack installer.
-OpenCDA installs the cp312 wheel copied from the selected CARLA server image
-through Compose's `carla-server` build context. Update the OpenCDA checkout to
-the companion CARLA 1.0 change before building it.
+The official CARLA 1.0 server and map archives have pinned SHA-256 values.
+Downloads and cached maps are verified before use. For a custom pack, obtain
+the checksum file from its producer and pass its expected digest as
+`CARLA_MAPS_SHA256`, as above.
 
-The release archive has a `Carla-1.0-Linux-Shipping` directory, which the build
-flattens into `/workspace`. Additional maps are installed with the packaged
-`Tools/carla_pack.py`; they cannot be unpacked like the old UE4 maps.
-Classic towns are now named `Town01_Opt` through `Town07_Opt`. OpenCDA resolves
-legacy scenario names such as `Town06` to the installed map path.
+The archive path is needed only for building. To select a version, run
+`export CARLA_VERSION=1.0` before both `build` and `up`. The default is `1.0`.
+OpenCDA installs the CARLA Python API independently and can connect to a server
+running on another host. Scenarios configured for `Town06_Opt` require the
+extended image; `Town10HD_Opt` is included in the default image.
 
 ## Choose an OpenCDA image
 

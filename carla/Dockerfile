@@ -5,16 +5,27 @@ ARG CARLA_VERSION=1.0
 FROM ubuntu:24.04 AS package
 
 ARG CARLA_VERSION
+ARG CARLA_SERVER_SHA256=01581e8c6ef48b10094ed564129c74028ba65c10f7cd048da78d8e022881be0c
+ARG CARLA_SERVER_FILE
 
 RUN apt-get update \
     && apt-get install --no-install-recommends -y \
-        ca-certificates=20260816ubuntu0.24.04.* \
+        ca-certificates=20261130ubuntu0.24.04.* \
         curl=8.5.* \
     && rm -rf /var/lib/apt/lists/*
 
-RUN curl --fail --location --retry 3 \
-        "https://downloads.carlasim.com/Linux/CARLA_${CARLA_VERSION}.tar.gz" \
-        --output /tmp/carla.tar.gz \
+RUN --mount=type=bind,from=release,target=/release \
+    if [ -n "${CARLA_SERVER_FILE}" ]; then \
+        echo "Using cached CARLA release: ${CARLA_SERVER_FILE}"; \
+        cp "/release/${CARLA_SERVER_FILE}" /tmp/carla.tar.gz; \
+    else \
+        echo "Downloading CARLA ${CARLA_VERSION} release"; \
+        curl --fail --location --retry 3 \
+            "https://downloads.carlasim.com/Linux/CARLA_${CARLA_VERSION}.tar.gz" \
+            --output /tmp/carla.tar.gz; \
+    fi \
+    && printf '%s  /tmp/carla.tar.gz\n' "${CARLA_SERVER_SHA256}" > /tmp/carla-server.sha256 \
+    && sha256sum --check /tmp/carla-server.sha256 \
     && mkdir /unpack \
     && tar -xzf /tmp/carla.tar.gz -C /unpack \
     && if [ -d "/unpack/Carla-${CARLA_VERSION}-Linux-Shipping" ]; then \
@@ -31,7 +42,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # CARLA runtime libraries and Ubuntu's Python 3.12.
 RUN apt-get update \
     && apt-get install --no-install-recommends -y \
-        ca-certificates=20260816ubuntu0.24.04.* \
+        ca-certificates=20261130ubuntu0.24.04.* \
         fontconfig=2.15.* \
         fonts-ubuntu=0.869+* \
         libomp5=1:18.0-* \
@@ -62,14 +73,14 @@ ENV PATH="/opt/venv/bin:${PATH}" \
 
 ARG CARLA_VERSION
 
+COPY requirements.txt /tmp/carla-requirements.txt
 COPY api/requirements.txt /tmp/carla-api-requirements.txt
 
 RUN python -m pip install --no-cache-dir pip==26.0.1 \
     && python -m pip install --no-cache-dir \
-        pygame==2.6.1 numpy==1.26.4 \
+        -r /tmp/carla-requirements.txt \
         /workspace/PythonAPI/carla/dist/carla-${CARLA_VERSION}-cp312-*x86_64.whl \
-        -r /tmp/carla-api-requirements.txt \
-    && python -c 'import carla; print(carla.Client("localhost", 2000).get_client_version())'
+        -r /tmp/carla-api-requirements.txt
 
 WORKDIR /workspace
 USER 1000
@@ -77,6 +88,9 @@ USER 1000
 FROM default AS extended
 
 ARG CARLA_MAPS_ARCHIVE=${CARLA_VERSION}/AdditionalMaps_${CARLA_VERSION}.tar.gz
+ARG CARLA_MAPS_SHA256=5ecf56da4652c664aa9fc2a0bdd21ee0bcb931a84d4f7175559af36234ae55a4
 
 RUN --mount=type=bind,from=maps,source=${CARLA_MAPS_ARCHIVE},target=/tmp/AdditionalMaps.tar.gz \
-    python Tools/carla_pack.py install /tmp/AdditionalMaps.tar.gz --server /workspace
+    printf '%s  /tmp/AdditionalMaps.tar.gz\n' "${CARLA_MAPS_SHA256}" > /tmp/carla-maps.sha256 \
+    && sha256sum --check /tmp/carla-maps.sha256 \
+    && python Tools/carla_pack.py install /tmp/AdditionalMaps.tar.gz --server /workspace
