@@ -69,7 +69,7 @@ python setup.py
 ```
 
 The setup script prompts you to choose a branch or tag for each component.
-It clones OpenCDA, OpenCOOD, SUMO, Artery and Scenario Manager into the workspace.
+It clones OpenCDA, OpenCOOD, SUMO, Artery, Scenario Manager and CARLA into the workspace.
 Existing component directories are left unchanged. To see the options for
 selecting repositories and versions, run `python setup.py --help`.
 

@@ -2,9 +2,7 @@ version: 2
 
 updates:
   - package-ecosystem: pip
-    directories:
-      - "/"
-      - "/carla"
+    directory: "/"
     insecure-external-code-execution: allow
     schedule:
       interval: "monthly"
