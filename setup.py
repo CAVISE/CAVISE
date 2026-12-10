@@ -16,7 +16,7 @@ logging.basicConfig(
     handlers=[logging.StreamHandler()],
 )
 logger = logging.getLogger(__name__)
-ALLOWED_REPOS = {"opencda", "opencood", "sumo", "artery", "scenario-manager"}
+ALLOWED_REPOS = {"opencda", "opencood", "sumo", "artery", "scenario-manager", "carla"}
 
 
 def get_available_versions(repo_url: str) -> List[Tuple[Literal["tag", "branch"], str]]:
@@ -118,7 +118,7 @@ def parse_args() -> argparse.Namespace:
     """
     Parses command-line arguments for the setup script.
 
-    Defines optional version flags for opencda, opencood, sumo, artery, and scenario-manager
+    Defines optional version flags for opencda, opencood, sumo, artery, scenario-manager, and carla
     and optional positional arguments for which repos to clone. Returns the
     parsed namespace from argparse.
     """
@@ -154,9 +154,16 @@ def parse_args() -> argparse.Namespace:
         help="Version (branch or tag) for scenario-manager. Default: main",
     )
     parser.add_argument(
+        "-c",
+        "--carla-version",
+        type=str,
+        help="Version (branch or tag) for carla.",
+    )
+    repo_names = ", ".join(f"`{name}`" for name in sorted(ALLOWED_REPOS))
+    parser.add_argument(
         "repos",
         nargs="*",
-        help="Repos for cloning (`opencda`, `opencood`, `sumo`, `artery`, `scenario-manager`). Default: all",
+        help=f"Repos for cloning ({repo_names}). Default: all",
     )
 
     args = parser.parse_args()
@@ -201,7 +208,7 @@ def main() -> None:
         logger.exception("Error determining repo base URL")
         sys.exit(1)
 
-    repos = args.repos if args.repos else ["opencda", "opencood", "sumo", "artery", "scenario-manager"]
+    repos = args.repos if args.repos else ["opencda", "opencood", "sumo", "artery", "scenario-manager", "carla"]
     logger.info(f"Repositories to process: {repos}")
 
     for repo_name in repos:
@@ -216,6 +223,8 @@ def main() -> None:
                 version = args.artery_version
             case "scenario-manager":
                 version = args.scenario_manager_version
+            case "carla":
+                version = args.carla_version
             case _:
                 version = None
 
