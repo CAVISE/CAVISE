@@ -35,7 +35,7 @@ The simulation code lives in the individual component repositories.
 
 | Component | Role |
 | --- | --- |
-| [CARLA](https://carla.org/) | 3D world, vehicle physics and sensors. |
+| [CARLA](https://github.com/CAVISE/carla) | 3D world, vehicle physics and sensors. |
 | [OpenCDA](https://github.com/CAVISE/OpenCDA) | Scenario orchestration, driving behavior, agent services and evaluation. |
 | [SUMO](https://github.com/CAVISE/sumo) | Traffic simulation and assets for CARLA–SUMO co-simulation. |
 | [Artery](https://github.com/CAVISE/artery) | Network simulation. CAPI exchanges data between Artery and OpenCDA. |
@@ -77,6 +77,9 @@ Run all `./run.sh` commands from the CAVISE repository root.
 
 ### 2. Start CARLA and OpenCDA
 
+Before starting the containers, create the [runtime directories](#runtime-directories).
+The quick start can run with the Runner unbound.
+
 Choose the instructions for your operating system.
 Starting the containers prepares the environment. Start CARLA separately as
 shown below, then leave its terminal running while you launch the scenario.
@@ -97,10 +100,6 @@ Enter the CARLA container and start the server:
 docker exec -it carla bash
 ./CarlaUnreal.sh -quality-level=Low
 ```
-
-Alternatively, use the [component APIs](#component-apis).
-The current Compose services idle until you manually start an API or simulator.
-Use one launch method at a time. Interactive shell access remains available.
 
 In another host terminal, enter OpenCDA and run the scenario after CARLA is ready:
 
@@ -252,7 +251,8 @@ For development setup, validation and pull requests, see
 
 ## Component APIs
 
-Enter the required container and start its API:
+The APIs start with their Compose services. For standalone development, run the
+following only when the corresponding API is not already running:
 
 ```bash
 # CARLA
@@ -267,3 +267,62 @@ python -m api
 docker exec -it opencda bash
 python -m api
 ```
+
+### Runtime directories
+
+From the CAVISE root on Linux or WSL2, create the private bind-mount directories
+before starting services. Compose defaults to `.runner-state` and
+`.runner-secrets` in the workspace. For new deployments, set both host paths
+outside the workspace to keep state and credentials out of build contexts.
+
+```bash
+export CAVISE_RUNNER_STATE_ROOT="${PWD}-runtime/.runner-state"
+export CAVISE_RUNNER_SECRETS_ROOT="${PWD}-runtime/.runner-secrets"
+(
+  umask 077
+  mkdir -p "$CAVISE_RUNNER_STATE_ROOT"/{opencda,carla,sumo} \
+    "$CAVISE_RUNNER_SECRETS_ROOT"
+)
+```
+
+Each state directory must be writable by its service's runtime UID and GID.
+By default CARLA and SUMO use 1000:1000, and `./run.sh` builds OpenCDA with
+the invoking user's UID and GID. Verify the IDs against the built images
+and adjust directory ownership as needed, keeping the directories private.
+When relocating an existing deployment, stop its services and move the
+existing state and secrets directories to the new paths before restarting.
+
+### Prepared Runner API startup
+
+A prepared Runner requires OpenCDA, CARLA and SUMO, including SUMO for cleanup
+verification. Use component revisions that support the prepared Runner protocol.
+See [OpenCDA](https://github.com/CAVISE/OpenCDA) and
+[CARLA](https://github.com/CAVISE/carla) for their API documentation.
+
+For enrollment, write the Manager-issued token to `token` in the configured
+host secrets directory. Set the token file mode to `0600` and give OpenCDA's
+runtime user access to the directory and file.
+
+Export `CAVISE_REGISTRATION_ID`, `CAVISE_MANAGER_URL`, and
+`CAVISE_RUNNER_API_URL` using the UUID and direct base URLs for the deployment.
+Set the container's token file path and use the standard build and startup
+commands from the workspace root.
+
+```bash
+export CAVISE_REGISTRATION_TOKEN_FILE=/run/secrets/runner/token
+./run.sh build carla sumo opencda
+./run.sh up carla sumo opencda
+```
+
+Use `carla-extended` in both commands when your scenarios require additional
+maps. With the registration variables unset, OpenCDA restores any existing
+registration from SQLite. To start an unbound node, use a fresh Runner state
+directory and leave those variables unset. Manager can check the authenticated
+status during enrollment. New tasks require a confirmed registration.
+
+The OpenCDA API is published on host loopback port 8081 by default.
+Set `CAVISE_RUNNER_PORT` to use a different loopback port. For a remote
+Manager, configure an HTTPS reverse proxy to the published port and
+advertise the proxy URL as `CAVISE_RUNNER_API_URL`. Manager must reach that
+URL, and OpenCDA must reach `CAVISE_MANAGER_URL` from inside its container.
+The adapter APIs are reachable on the Docker network.
