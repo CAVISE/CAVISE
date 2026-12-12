@@ -315,8 +315,10 @@ export CAVISE_REGISTRATION_TOKEN_FILE=/run/secrets/runner/token
 ```
 
 Use `carla-extended` in both commands when your scenarios require additional
-maps. To start an unbound node, leave the registration variables unset.
-The external Runner endpoints become available after enrollment.
+maps. With the registration variables unset, OpenCDA restores any existing
+registration from SQLite. To start an unbound node, use a fresh Runner state
+directory and leave those variables unset. Manager can check the authenticated
+status during enrollment. New tasks require a confirmed registration.
 
 The OpenCDA API is published on host loopback port 8081 by default.
 Set `CAVISE_RUNNER_PORT` to use a different loopback port. For a remote
