@@ -11,6 +11,7 @@
   <a href="#quick-start"><img alt="Quick start" src="https://img.shields.io/badge/Quick-start-9BFFCE?style=for-the-badge&amp;logo=readthedocs&amp;logoColor=D9E0EE&amp;labelColor=1E202B" /></a>
   <a href="CONTRIBUTING.md"><img alt="Contributing" src="https://img.shields.io/badge/Contributing-guide-9BFFCE?style=for-the-badge&amp;logo=github&amp;logoColor=D9E0EE&amp;labelColor=1E202B" /></a>
   <a href="https://github.com/CAVISE/CAVISE/issues"><img alt="Report an issue" src="https://img.shields.io/badge/Report-an%20issue-9BFFCE?style=for-the-badge&amp;logo=github&amp;logoColor=D9E0EE&amp;labelColor=1E202B" /></a>
+  <a href="https://github.com/CAVISE/CAVISE/actions/workflows/pull_request.yml"><img alt="Checks on main" src="https://img.shields.io/github/actions/workflow/status/CAVISE/CAVISE/pull_request.yml?branch=main&amp;event=push&amp;style=for-the-badge&amp;label=Checks&amp;logo=githubactions&amp;logoColor=D9E0EE&amp;labelColor=1E202B" /></a>
 </p>
 
 CAVISE brings driving, traffic, network simulation and cooperative perception
@@ -34,7 +35,7 @@ The simulation code lives in the individual component repositories.
 
 | Component | Role |
 | --- | --- |
-| [CARLA](https://carla.org/) | 3D world, vehicle physics and sensors. |
+| [CARLA](https://github.com/CAVISE/carla) | 3D world, vehicle physics and sensors. |
 | [OpenCDA](https://github.com/CAVISE/OpenCDA) | Scenario orchestration, driving behavior, agent services and evaluation. |
 | [SUMO](https://github.com/CAVISE/sumo) | Traffic simulation and assets for CARLA–SUMO co-simulation. |
 | [Artery](https://github.com/CAVISE/artery) | Network simulation. CAPI exchanges data between Artery and OpenCDA. |
@@ -68,7 +69,7 @@ python setup.py
 ```
 
 The setup script prompts you to choose a branch or tag for each component.
-It clones OpenCDA, OpenCOOD, SUMO, Artery and Scenario Manager into the workspace.
+It clones OpenCDA, OpenCOOD, SUMO, Artery, Scenario Manager and CARLA into the workspace.
 Existing component directories are left unchanged. To see the options for
 selecting repositories and versions, run `python setup.py --help`.
 
@@ -76,10 +77,8 @@ Run all `./run.sh` commands from the CAVISE repository root.
 
 ### 2. Start CARLA and OpenCDA
 
-Before starting containers, prepare the private state directories described in
-[Prepared Runner API startup](#prepared-runner-api-startup), including ownership
-for each container user. Registration variables can be omitted for an unbound
-node; its external Runner endpoints remain unavailable until enrollment.
+Before starting the containers, create the [runtime directories](#runtime-directories).
+The quick start can run with the Runner unbound.
 
 Choose the instructions for your operating system.
 Starting the containers prepares the environment. Start CARLA separately as
@@ -91,20 +90,16 @@ shown below, then leave its terminal running while you launch the scenario.
 Build and start the containers:
 
 ```bash
-./run.sh build carla opencda-minimal
-./run.sh up carla opencda-minimal
+./run.sh build carla-extended opencda-minimal
+./run.sh up carla-extended opencda-minimal
 ```
 
 Enter the CARLA container and start the server:
 
 ```bash
 docker exec -it carla bash
-./CarlaUE4.sh -quality-level=Low
+./CarlaUnreal.sh -quality-level=Low
 ```
-
-Alternatively, use the [component APIs](#component-apis).
-The Compose services start their APIs automatically.
-Use one launch method at a time. Interactive shell access remains available.
 
 In another host terminal, enter OpenCDA and run the scenario after CARLA is ready:
 
@@ -125,11 +120,11 @@ Build and start OpenCDA from the CAVISE root in WSL2:
 ./run.sh up opencda-minimal
 ```
 
-Install the Windows distribution of CARLA **0.9.16** as described in the wiki.
+Install the Windows distribution of CARLA **1.0** as described in the wiki.
 In PowerShell, open the extracted CARLA directory and start the server:
 
 ```powershell
-.\CarlaUE4.exe -quality-level=Low
+.\CarlaUnreal.exe -quality-level=Low
 ```
 
 After CARLA is ready, use another WSL2 terminal to enter OpenCDA and run the scenario:
@@ -155,7 +150,7 @@ and sensor data under `opencda/simulation_output/data_dumping/`.
 To stop the Linux containers, run this from the CAVISE root in a host terminal:
 
 ```bash
-./run.sh stop carla opencda-minimal
+./run.sh stop carla-extended opencda-minimal
 ```
 
 On Windows, stop CARLA in its PowerShell terminal and stop OpenCDA from WSL2:
@@ -163,6 +158,66 @@ On Windows, stop CARLA in its PowerShell terminal and stop OpenCDA from WSL2:
 ```bash
 ./run.sh stop opencda-minimal
 ```
+
+## Choose a CARLA image
+
+Run these commands from the **CAVISE root on Linux/WSL**. Requires Docker Compose
+2.22+, BuildKit, and host `curl` and `tar` for downloading additional maps.
+
+| Target | Image (default version) | Included maps |
+| --- | --- | --- |
+| `carla` | `carla:1.0-default` | Maps from the main CARLA release package. |
+| `carla-extended` | `carla:1.0-extended` | Main package plus additional maps, including Town06_Opt. |
+
+Build and start the base image:
+
+```bash
+./run.sh build carla
+./run.sh up carla
+```
+
+For additional maps and the Town06 quick start:
+
+```bash
+./run.sh build carla-extended opencda-minimal
+./run.sh up carla-extended opencda-minimal
+```
+
+`build carla-extended` automatically downloads additional maps to
+`carla/1.0/AdditionalMaps_1.0.tar.gz` and reuses that archive on later builds.
+`up` starts the container; launch the CARLA server manually as shown above.
+Both variants use the same `carla` container. After rebuilding or switching
+variants, use `up` to apply the image.
+
+To reuse a downloaded official server archive for either build target:
+
+```bash
+CARLA_SERVER_ARCHIVE="/path/to/CARLA_1.0.tar.gz" ./run.sh build carla
+CARLA_SERVER_ARCHIVE="/path/to/CARLA_1.0.tar.gz" ./run.sh build carla-extended
+```
+
+The server archive must match the pinned official SHA-256. If no local archive
+is selected, the Dockerfile downloads it from the official release URL.
+
+To use your own matching maps archive instead of downloading it:
+
+```bash
+CARLA_MAPS_ARCHIVE="/path/to/my-maps.tar.gz" \
+CARLA_MAPS_SHA256="$(cut -d ' ' -f 1 /path/to/my-maps.tar.gz.sha256)" \
+  ./run.sh build carla-extended
+./run.sh up carla-extended
+```
+
+The official CARLA 1.0 server and map archives have pinned SHA-256 values.
+Downloads and cached maps are verified before use. For a custom pack, obtain
+the checksum file from its producer and pass its expected digest as
+`CARLA_MAPS_SHA256`, as above.
+
+The archive path is needed only for building. To select a version, run
+`export CARLA_VERSION=1.0` before both `build` and `up`. The default is `1.0`.
+OpenCDA installs the CARLA Python API independently and can connect to a server
+running on another host. Scenarios configured for `Town06_Opt` require the
+extended image; `Town10HD_Opt` is included in the default image.
 
 ## Choose an OpenCDA image
 
@@ -213,38 +268,59 @@ docker exec -it opencda bash
 python -m api
 ```
 
+### Runtime directories
+
+From the CAVISE root on Linux or WSL2, create the private bind-mount directories
+before starting services. Compose defaults to `.runner-state` and
+`.runner-secrets` in the workspace. For new deployments, set both host paths
+outside the workspace to keep state and credentials out of build contexts.
+
+```bash
+export CAVISE_RUNNER_STATE_ROOT="${PWD}-runtime/.runner-state"
+export CAVISE_RUNNER_SECRETS_ROOT="${PWD}-runtime/.runner-secrets"
+(
+  umask 077
+  mkdir -p "$CAVISE_RUNNER_STATE_ROOT"/{opencda,carla,sumo} \
+    "$CAVISE_RUNNER_SECRETS_ROOT"
+)
+```
+
+Each state directory must be writable by its service's runtime UID and GID.
+By default CARLA and SUMO use 1000:1000, and `./run.sh` builds OpenCDA with
+the invoking user's UID and GID. Verify the IDs against the built images
+and adjust directory ownership as needed, keeping the directories private.
+When relocating an existing deployment, stop its services and move the
+existing state and secrets directories to the new paths before restarting.
+
 ### Prepared Runner API startup
 
-The existing `dc-configs/docker-compose.yml` starts OpenCDA, CARLA and SUMO APIs
-automatically. See
-[OpenCDA Runner protocol](opencda/api/README.md) and
-[CARLA recovery](carla/api/README.md). All three services must be available,
-including SUMO for cleanup verification of the prepared node.
+A prepared Runner requires OpenCDA, CARLA and SUMO, including SUMO for cleanup
+verification. Use component revisions that support the prepared Runner protocol.
+See [OpenCDA](https://github.com/CAVISE/OpenCDA) and
+[CARLA](https://github.com/CAVISE/carla) for their API documentation.
 
-On the Linux host, create private persistent directories before starting services:
+For enrollment, write the Manager-issued token to `token` in the configured
+host secrets directory. Set the token file mode to `0600` and give OpenCDA's
+runtime user access to the directory and file.
 
-```sh
-mkdir -p .runner-state/{opencda,carla,sumo} .runner-secrets
-chmod 700 .runner-state .runner-state/* .runner-secrets
-```
-
-Set ownership of each component directory to that container's runtime UID/GID
-(`id` inside the corresponding image); do not let Docker create root-owned bind
-mount directories. Write the Manager-issued registration token to
-`.runner-secrets/token` with mode 0600 and an owner readable by OpenCDA.
-Set `CAVISE_REGISTRATION_TOKEN_FILE=/run/secrets/runner/token`.
 Export `CAVISE_REGISTRATION_ID`, `CAVISE_MANAGER_URL`, and
-`CAVISE_RUNNER_API_URL` using the UUID and URLs for this deployment. Keep the
-normal base Compose environment (`CAVISE_ROOT`, `PATH_TO_*`, display and image
-target settings) configured as for `run.sh`, then run from the workspace root:
+`CAVISE_RUNNER_API_URL` using the UUID and direct base URLs for the deployment.
+Set the container's token file path and use the standard build and startup
+commands from the workspace root.
 
-```sh
-docker compose -f dc-configs/docker-compose.yml up -d carla sumo opencda
+```bash
+export CAVISE_REGISTRATION_TOKEN_FILE=/run/secrets/runner/token
+./run.sh build carla sumo opencda
+./run.sh up carla sumo opencda
 ```
 
-Only OpenCDA's API is published, on host loopback port 8081 by default. For a
-remote Manager, configure a host HTTPS reverse proxy to that port and advertise
-its direct URL. Manager must reach that URL and the container must reach Manager;
-`localhost` inside OpenCDA is not the host. Internal adapter ports are not
-published. Simulation ports and GPU/display access remain deployment concerns
-separate from authenticated HTTP control. Restrict access to the Docker network.
+Use `carla-extended` in both commands when your scenarios require additional
+maps. To start an unbound node, leave the registration variables unset.
+The external Runner endpoints become available after enrollment.
+
+The OpenCDA API is published on host loopback port 8081 by default.
+Set `CAVISE_RUNNER_PORT` to use a different loopback port. For a remote
+Manager, configure an HTTPS reverse proxy to the published port and
+advertise the proxy URL as `CAVISE_RUNNER_API_URL`. Manager must reach that
+URL, and OpenCDA must reach `CAVISE_MANAGER_URL` from inside its container.
+The adapter APIs are reachable on the Docker network.

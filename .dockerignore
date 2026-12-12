@@ -39,3 +39,12 @@ opencood/build/
 
 # Runtime-only model repository
 models/
+
+# CARLA map archives are supplied only through the extended build context.
+carla/[0-9]*.[0-9]*/
+carla/*.tar.gz
+
+# Runtime-only Runner and adapter state
+**/.runner-state
+**/.runner-secrets
+**/.adapter-state

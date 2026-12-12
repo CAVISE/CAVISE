@@ -168,6 +168,7 @@ models
 artery
 scenario-manager
 sumo
+carla
 
 # Private Runner and adapter state
 .runner-state/

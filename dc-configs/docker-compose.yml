@@ -31,9 +31,19 @@ services:
   carla:
     init: true
     build:
-      context: ${CAVISE_ROOT}
-      dockerfile: ${PATH_TO_CARLA}/Dockerfile
-    image: carla:local
+      context: ${PATH_TO_CARLA}
+      dockerfile: Dockerfile
+      target: ${CARLA_BUILD_TARGET:-default}
+      args:
+        CARLA_VERSION: ${CARLA_VERSION:-1.0}
+        CARLA_SERVER_FILE: ${CARLA_SERVER_FILE:-}
+        CARLA_MAPS_ARCHIVE: ${CARLA_MAPS_FILE:-${CARLA_VERSION:-1.0}/AdditionalMaps_${CARLA_VERSION:-1.0}.tar.gz}
+        CARLA_MAPS_SHA256: ${CARLA_MAPS_SHA256:-5ecf56da4652c664aa9fc2a0bdd21ee0bcb931a84d4f7175559af36234ae55a4}
+      additional_contexts:
+        release: ${CARLA_SERVER_CONTEXT:-${PATH_TO_CARLA}}
+        maps: ${CARLA_MAPS_CONTEXT:-${PATH_TO_CARLA}}
+    image: carla:${CARLA_VERSION:-1.0}-${CARLA_BUILD_TARGET:-default}
+    pull_policy: never
     container_name: carla
     command: ["python", "-m", "api"]
     networks:
@@ -50,7 +60,7 @@ services:
             - capabilities: [gpu]
               driver: nvidia
     volumes:
-      - ${CAVISE_ROOT}/.runner-state/carla:/home/carla/.adapter-state
+      - ${CAVISE_RUNNER_STATE_ROOT:-${CAVISE_ROOT}/.runner-state}/carla:/home/carla/.adapter-state
       - ${PATH_TO_CARLA}/api:/workspace/api
       - /usr/share/vulkan/icd.d:/usr/share/vulkan/icd.d
       - /tmp/.X11-unix:/tmp/.X11-unix
@@ -88,8 +98,8 @@ services:
             - capabilities: [gpu]
               driver: nvidia
     volumes:
-      - ${CAVISE_ROOT}/.runner-state/opencda:/home/opencda/.runner-state
-      - ${CAVISE_ROOT}/.runner-secrets:/run/secrets/runner:ro
+      - ${CAVISE_RUNNER_STATE_ROOT:-${CAVISE_ROOT}/.runner-state}/opencda:/home/opencda/.runner-state
+      - ${CAVISE_RUNNER_SECRETS_ROOT:-${CAVISE_ROOT}/.runner-secrets}:/run/secrets/runner:ro
       - ${PATH_TO_OPENCDA}:/home/opencda/cavise/opencda
       - ${PATH_TO_OPENCOOD}:/home/opencda/cavise/opencood
       - ${PATH_TO_MODELS}:/home/opencda/cavise/models
@@ -118,7 +128,7 @@ services:
             - capabilities: [gpu]
               driver: nvidia
     volumes:
-      - ${CAVISE_ROOT}/.runner-state/sumo:/home/sumo/.adapter-state
+      - ${CAVISE_RUNNER_STATE_ROOT:-${CAVISE_ROOT}/.runner-state}/sumo:/home/sumo/.adapter-state
       - ${PATH_TO_SUMO}/assets:/home/sumo/assets
       - ${PATH_TO_SUMO}/api:/home/sumo/api
       - /tmp/.X11-unix:/tmp/.X11-unix
