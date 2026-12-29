@@ -17,7 +17,10 @@ fi
 
 services="$*"
 
-COMPOSE_MAIN="$CAVISE_ROOT/dc-configs/docker-compose.yml"
+COMPOSE_MAIN=(-f "$CAVISE_ROOT/dc-configs/docker-compose.yml")
+if [[ "${CAVISE_RUNNER_ENABLED:-0}" == 1 ]]; then
+    COMPOSE_MAIN+=(-f "$CAVISE_ROOT/dc-configs/docker-compose.runner.yml")
+fi
 COMPOSE_SM="$PATH_TO_SCENARIO_MANAGER/docker-compose.yml"
 
 run_compose() {
@@ -33,9 +36,9 @@ run_compose() {
     fi
 
     if [ -z "$svcs" ] && ! echo "$@" | grep -qw "scenario-manager"; then
-        docker compose -f "$COMPOSE_MAIN" --env-file paths.conf $cmd
+        docker compose "${COMPOSE_MAIN[@]}" --env-file paths.conf $cmd
     elif [ -n "$svcs" ]; then
-        docker compose -f "$COMPOSE_MAIN" --env-file paths.conf $cmd $svcs
+        docker compose "${COMPOSE_MAIN[@]}" --env-file paths.conf $cmd $svcs
     fi
 }
 
