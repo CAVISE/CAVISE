@@ -1,0 +1,27 @@
+services:
+  carla:
+    command: ["python", "-m", "api"]
+    environment:
+      - CAVISE_ADAPTER_STATE_DIR=/home/carla/.adapter-state
+    volumes:
+      - ${CAVISE_RUNNER_STATE_ROOT:-${CAVISE_ROOT}/.runner-state}/carla:/home/carla/.adapter-state
+  opencda:
+    init: true
+    command: ["python", "-m", "api"]
+    environment:
+      - CAVISE_RUNNER_STATE_DIR=/home/opencda/.runner-state
+      - CAVISE_MANAGER_URL=${CAVISE_MANAGER_URL:-}
+      - CAVISE_REGISTRATION_ID=${CAVISE_REGISTRATION_ID:-}
+      - CAVISE_RUNNER_API_URL=${CAVISE_RUNNER_API_URL:-}
+      - CAVISE_REGISTRATION_TOKEN_FILE=${CAVISE_REGISTRATION_TOKEN_FILE:-}
+    ports:
+      - "127.0.0.1:${CAVISE_RUNNER_PORT:-8081}:8080"
+    volumes:
+      - ${CAVISE_RUNNER_STATE_ROOT:-${CAVISE_ROOT}/.runner-state}/opencda:/home/opencda/.runner-state
+      - ${CAVISE_RUNNER_SECRETS_ROOT:-${CAVISE_ROOT}/.runner-secrets}:/run/secrets/runner:ro
+  sumo:
+    command: ["python", "-m", "api"]
+    environment:
+      - CAVISE_ADAPTER_STATE_DIR=/home/sumo/.adapter-state
+    volumes:
+      - ${CAVISE_RUNNER_STATE_ROOT:-${CAVISE_ROOT}/.runner-state}/sumo:/home/sumo/.adapter-state

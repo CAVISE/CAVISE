@@ -77,9 +77,6 @@ Run all `./run.sh` commands from the CAVISE repository root.
 
 ### 2. Start CARLA and OpenCDA
 
-Before starting the containers, create the [runtime directories](#runtime-directories).
-The quick start can run with the Runner unbound.
-
 Choose the instructions for your operating system.
 Starting the containers prepares the environment. Start CARLA separately as
 shown below, then leave its terminal running while you launch the scenario.
@@ -100,6 +97,10 @@ Enter the CARLA container and start the server:
 docker exec -it carla bash
 ./CarlaUnreal.sh -quality-level=Low
 ```
+
+Alternatively, use the [component APIs](#component-apis).
+The current Compose services idle until you manually start an API or simulator.
+Use one launch method at a time. Interactive shell access remains available.
 
 In another host terminal, enter OpenCDA and run the scenario after CARLA is ready:
 
@@ -251,8 +252,9 @@ For development setup, validation and pull requests, see
 
 ## Component APIs
 
-The APIs start with their Compose services. For standalone development, run the
-following only when the corresponding API is not already running:
+By default, the containers wait for manual startup. To start all three APIs
+automatically, follow the [Runner setup](#runtime-directories) below.
+For manual startup, enter the required container and start its API:
 
 ```bash
 # CARLA
@@ -305,10 +307,12 @@ runtime user access to the directory and file.
 
 Export `CAVISE_REGISTRATION_ID`, `CAVISE_MANAGER_URL`, and
 `CAVISE_RUNNER_API_URL` using the UUID and direct base URLs for the deployment.
-Set the container's token file path and use the standard build and startup
-commands from the workspace root.
+Set the token path and enable the Runner from the workspace root.
+Keep `CAVISE_RUNNER_ENABLED=1` set for subsequent `./run.sh` commands so
+Compose includes `dc-configs/docker-compose.runner.yml`.
 
 ```bash
+export CAVISE_RUNNER_ENABLED=1
 export CAVISE_REGISTRATION_TOKEN_FILE=/run/secrets/runner/token
 ./run.sh build carla sumo opencda
 ./run.sh up carla sumo opencda
